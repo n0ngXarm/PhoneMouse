@@ -328,22 +328,6 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
 
         liveBar.addView(liveInput, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        langBadgeBtn = makePillButton("EN", 0xFF1E3A8A, v -> {
-            hapticTick();
-            isThaiLayout = !isThaiLayout;
-            updateLangBadgeUi();
-            executor.execute(this::sendPcLangSwitchHotkey);
-        });
-        langBadgeBtn.setOnLongClickListener(v -> {
-            // Long-press resyncs local TH/EN state without toggling PC
-            hapticTick();
-            isThaiLayout = !isThaiLayout;
-            updateLangBadgeUi();
-            Toast.makeText(this, "Synced local state -> " + (isThaiLayout ? "TH" : "EN"), Toast.LENGTH_SHORT).show();
-            return true;
-        });
-        liveBar.addView(langBadgeBtn, pillLp(dp));
-
         Button pasteBtn = makePillButton("📋", 0xFF171D2D, v -> {
             hapticTick();
             pasteClipboardToPc();
