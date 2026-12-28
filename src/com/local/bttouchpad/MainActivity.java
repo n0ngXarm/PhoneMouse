@@ -276,23 +276,58 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
                 outAttrs.imeOptions = EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
                 return new BaseInputConnection(this, false) {
-                    @Override
-                    public boolean commitText(CharSequence text, int newCursorPosition) {
-                        if (text != null && text.length() > 0) {
-                            String s = text.toString();
-                            visualBuf.append(s);
+                    private String composing = "";
+
+                    private void applyDiffToPc(String prev, String curr) {
+                        int minLen = Math.min(prev.length(), curr.length());
+                        int prefix = 0;
+                        while (prefix < minLen && prev.charAt(prefix) == curr.charAt(prefix)) {
+                            prefix++;
+                        }
+                        int bs = prev.length() - prefix;
+                        String added = curr.substring(prefix);
+                        if (bs > 0 || !added.isEmpty()) {
+                            for (int i = 0; i < bs && visualBuf.length() > 0; i++) {
+                                visualBuf.deleteCharAt(visualBuf.length() - 1);
+                            }
+                            visualBuf.append(added);
                             if (visualBuf.length() > 48) {
                                 visualBuf.delete(0, visualBuf.length() - 48);
                             }
                             setText(visualBuf.toString());
-                            syncTextDiff(0, s);
+                            syncTextDiff(bs, added);
                         }
+                    }
+
+                    @Override
+                    public boolean setComposingText(CharSequence text, int newCursorPosition) {
+                        String curr = text != null ? text.toString() : "";
+                        applyDiffToPc(composing, curr);
+                        composing = curr;
+                        return true;
+                    }
+
+                    @Override
+                    public boolean finishComposingText() {
+                        composing = "";
+                        return true;
+                    }
+
+                    @Override
+                    public boolean commitText(CharSequence text, int newCursorPosition) {
+                        String curr = text != null ? text.toString() : "";
+                        applyDiffToPc(composing, curr);
+                        composing = "";
                         return true;
                     }
 
                     @Override
                     public boolean deleteSurroundingText(int beforeLength, int afterLength) {
                         int count = Math.max(1, beforeLength);
+                        if (!composing.isEmpty()) {
+                            int trim = Math.min(count, composing.length());
+                            composing = composing.substring(0, composing.length() - trim);
+                        }
                         for (int i = 0; i < count && visualBuf.length() > 0; i++) {
                             visualBuf.deleteCharAt(visualBuf.length() - 1);
                         }
@@ -306,14 +341,18 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                         if (event.getAction() == KeyEvent.ACTION_DOWN) {
                             int kc = event.getKeyCode();
                             if (kc == KeyEvent.KEYCODE_DEL) {
+                                if (!composing.isEmpty()) {
+                                    composing = composing.substring(0, composing.length() - 1);
+                                }
                                 if (visualBuf.length() > 0) {
                                     visualBuf.deleteCharAt(visualBuf.length() - 1);
                                 }
                                 setText(visualBuf.toString());
-                                    syncTextDiff(1, "");
+                                syncTextDiff(1, "");
                                 return true;
                             } else if (kc == KeyEvent.KEYCODE_ENTER) {
                                 hapticTick();
+                                composing = "";
                                 visualBuf.setLength(0);
                                 setText("");
                                 executor.execute(() -> sendKeyPress(0, HidKeyMap.KEY_ENTER));
@@ -321,13 +360,14 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                             } else {
                                 int uni = event.getUnicodeChar();
                                 if (uni > 0) {
+                                    composing = "";
                                     String ch = String.valueOf((char) uni);
                                     visualBuf.append(ch);
                                     if (visualBuf.length() > 48) {
                                         visualBuf.delete(0, visualBuf.length() - 48);
                                     }
                                     setText(visualBuf.toString());
-                                            syncTextDiff(0, ch);
+                                    syncTextDiff(0, ch);
                                     return true;
                                 }
                             }
