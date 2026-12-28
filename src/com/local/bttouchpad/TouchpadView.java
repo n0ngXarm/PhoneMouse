@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -25,13 +26,20 @@ public class TouchpadView extends View {
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint innerHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint accentMarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mouseFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mouseStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mouseWheelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cursorFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cursorStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final RectF innerRect = new RectF();
+    private final RectF mouseRect = new RectF();
+    private final RectF wheelRect = new RectF();
+    private final RectF waveRect = new RectF();
+    private final Path cursorPath = new Path();
 
     private float sensitivity = 1.6f;
     private float scrollSensitivity = 0.08f;
@@ -82,24 +90,34 @@ public class TouchpadView extends View {
         gridPaint.setColor(0xFF1A2233);
         gridPaint.setStyle(Paint.Style.FILL);
 
-        accentMarkPaint.setColor(0xFF334155);
-        accentMarkPaint.setStyle(Paint.Style.STROKE);
-        accentMarkPaint.setStrokeWidth(1.6f * dp);
-        accentMarkPaint.setStrokeCap(Paint.Cap.ROUND);
+        mouseFillPaint.setColor(0xFF151D2F);
+        mouseFillPaint.setStyle(Paint.Style.FILL);
+
+        mouseStrokePaint.setColor(0xFF334155);
+        mouseStrokePaint.setStyle(Paint.Style.STROKE);
+        mouseStrokePaint.setStrokeWidth(2.2f * dp);
+        mouseStrokePaint.setStrokeCap(Paint.Cap.ROUND);
+
+        mouseWheelPaint.setColor(0xFF60A5FA);
+        mouseWheelPaint.setStyle(Paint.Style.FILL);
 
         titlePaint.setColor(0xFF94A3B8);
         titlePaint.setTextAlign(Paint.Align.CENTER);
-        titlePaint.setTextSize(13.5f * sp);
+        titlePaint.setTextSize(12.5f * sp);
         titlePaint.setLetterSpacing(0.14f);
         titlePaint.setFakeBoldText(true);
 
         hintPaint.setColor(0xFF475569);
         hintPaint.setTextAlign(Paint.Align.CENTER);
-        hintPaint.setTextSize(11.5f * sp);
+        hintPaint.setTextSize(11f * sp);
 
-        ringPaint.setColor(0xDD60A5FA);
-        ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(1.8f * dp);
+        cursorFillPaint.setColor(0xFFF8FAFC);
+        cursorFillPaint.setStyle(Paint.Style.FILL);
+
+        cursorStrokePaint.setColor(0xFF0B0E16);
+        cursorStrokePaint.setStyle(Paint.Style.STROKE);
+        cursorStrokePaint.setStrokeWidth(2f * dp);
+        cursorStrokePaint.setStrokeJoin(Paint.Join.ROUND);
     }
 
     @Override
@@ -116,11 +134,11 @@ public class TouchpadView extends View {
 
     private void updateAccent() {
         int border = connected ? (airMouseActive ? 0xFF10B981 : 0xFF3B82F6) : 0xFF232C42;
-        int mark = connected ? (airMouseActive ? 0x8834D399 : 0x8860A5FA) : 0xFF334155;
-        int ring = airMouseActive ? 0xDD34D399 : 0xDD60A5FA;
+        int stroke = connected ? (airMouseActive ? 0xFF34D399 : 0xFF60A5FA) : 0xFF3B4761;
+        int wheel = connected ? (airMouseActive ? 0xFF34D399 : 0xFF38BDF8) : 0xFF475569;
         borderPaint.setColor(border);
-        accentMarkPaint.setColor(mark);
-        ringPaint.setColor(ring);
+        mouseStrokePaint.setColor(stroke);
+        mouseWheelPaint.setColor(wheel);
         invalidate();
     }
 
@@ -140,6 +158,82 @@ public class TouchpadView extends View {
         this.naturalScroll = naturalScroll;
     }
 
+    private void drawCenterMouse(Canvas canvas, float cx, float cy, float dp) {
+        // Scale mouse nicely to fit both compact landscape and tall portrait
+        float mw = Math.min(getWidth() * 0.24f, 64f * dp);
+        float mh = mw * 1.48f;
+        float top = cy - mh * 0.58f;
+        float left = cx - mw * 0.5f;
+        float right = cx + mw * 0.5f;
+        float bottom = top + mh;
+
+        // Soft ambient glow behind the mouse
+        int glowColor = connected
+                ? (airMouseActive ? 0x3310B981 : 0x333B82F6)
+                : 0x1864748B;
+        float glowR = mh * 0.85f;
+        haloPaint.setShader(new RadialGradient(cx, top + mh * 0.5f, glowR, glowColor, 0x00000000, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, top + mh * 0.5f, glowR, haloPaint);
+
+        // Wireless signal arcs above the mouse when connected
+        if (connected) {
+            float arcCy = top - 4f * dp;
+            for (int i = 1; i <= 2; i++) {
+                float r = (10f + i * 8f) * dp;
+                waveRect.set(cx - r, arcCy - r, cx + r, arcCy + r);
+                canvas.drawArc(waveRect, 225f, 90f, false, mouseStrokePaint);
+            }
+        }
+
+        // Ergonomic rounded mouse body
+        float corner = mw * 0.48f;
+        mouseRect.set(left, top, right, bottom);
+        canvas.drawRoundRect(mouseRect, corner, corner, mouseFillPaint);
+        canvas.drawRoundRect(mouseRect, corner, corner, mouseStrokePaint);
+
+        // Button seam (horizontal + vertical center split)
+        float seamY = top + mh * 0.40f;
+        canvas.drawLine(left + 2f * dp, seamY, right - 2f * dp, seamY, mouseStrokePaint);
+        canvas.drawLine(cx, top + 2f * dp, cx, seamY, mouseStrokePaint);
+
+        // Glowing center scroll wheel pill
+        float ww = mw * 0.14f;
+        float wh = mh * 0.19f;
+        float wy = top + mh * 0.14f;
+        wheelRect.set(cx - ww * 0.5f, wy, cx + ww * 0.5f, wy + wh);
+        canvas.drawRoundRect(wheelRect, ww * 0.5f, ww * 0.5f, mouseWheelPaint);
+
+        // Compact status label under the mouse
+        String title = airMouseActive
+                ? "AIR MOUSE ACTIVE"
+                : (connected ? "PHONEMOUSE READY" : "TAP STATUS TO CONNECT");
+        titlePaint.setColor(airMouseActive ? 0xFF34D399 : (connected ? 0xFF60A5FA : 0xFF64748B));
+        canvas.drawText(title, cx, bottom + 22f * dp, titlePaint);
+        canvas.drawText("1F Move / Tap  •  2F Scroll / Right  •  3F Middle", cx, bottom + 40f * dp, hintPaint);
+    }
+
+    private void drawCursorArrow(Canvas canvas, float x, float y, float dp) {
+        int haloCenter = airMouseActive ? 0x6610B981 : 0x663B82F6;
+        float rHalo = 40f * dp;
+        haloPaint.setShader(new RadialGradient(x, y, rHalo, haloCenter, 0x00000000, Shader.TileMode.CLAMP));
+        canvas.drawCircle(x, y, rHalo, haloPaint);
+
+        // Crisp vector mouse pointer arrow tip at (x, y)
+        float s = 24f * dp;
+        cursorPath.reset();
+        cursorPath.moveTo(x, y);
+        cursorPath.lineTo(x, y + s);
+        cursorPath.lineTo(x + s * 0.27f, y + s * 0.77f);
+        cursorPath.lineTo(x + s * 0.46f, y + s * 1.14f);
+        cursorPath.lineTo(x + s * 0.63f, y + s * 1.05f);
+        cursorPath.lineTo(x + s * 0.44f, y + s * 0.68f);
+        cursorPath.lineTo(x + s * 0.76f, y + s * 0.68f);
+        cursorPath.close();
+
+        canvas.drawPath(cursorPath, cursorFillPaint);
+        canvas.drawPath(cursorPath, cursorStrokePaint);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         float dp = getResources().getDisplayMetrics().density;
@@ -154,18 +248,12 @@ public class TouchpadView extends View {
         // Subtle precision dot-grid
         float step = 30f * dp;
         float inset = 28f * dp;
-        float dotR = 1.2f * dp;
+        float dotR = 1.1f * dp;
         for (float y = inset; y < h - inset; y += step) {
             for (float x = inset; x < w - inset; x += step) {
                 canvas.drawCircle(x, y, dotR, gridPaint);
             }
         }
-
-        // Subtle scroll rail indicator on right edge
-        float railX = w - 12f * dp;
-        float railTop = h * 0.30f;
-        float railBot = h * 0.70f;
-        canvas.drawLine(railX, railTop, railX, railBot, accentMarkPaint);
 
         // Inner glass bevel + outer rim
         innerRect.set(pad + 1.5f * dp, pad + 1.5f * dp, w - pad - 1.5f * dp, h - pad - 1.5f * dp);
@@ -173,24 +261,10 @@ public class TouchpadView extends View {
         canvas.drawRoundRect(rect, radius, radius, borderPaint);
 
         if (drawCount == 0) {
-            float cx = w / 2f;
-            float cy = h / 2f;
-            String title = airMouseActive
-                    ? "AIR MOUSE ACTIVE"
-                    : (connected ? "TRACKPAD READY" : "TAP STATUS TO CONNECT");
-            titlePaint.setColor(airMouseActive ? 0xFF34D399 : (connected ? 0xFF60A5FA : 0xFF64748B));
-            canvas.drawText(title, cx, cy - 8f * dp, titlePaint);
-            canvas.drawText("1F Move / Tap  •  2F Scroll / Right Click  •  3F Middle Click", cx, cy + 16f * dp, hintPaint);
+            drawCenterMouse(canvas, w / 2f, h / 2f, dp);
         } else {
-            int haloCenter = airMouseActive ? 0x6610B981 : 0x663B82F6;
-            float rHalo = 44f * dp;
             for (int i = 0; i < drawCount; i++) {
-                haloPaint.setShader(new RadialGradient(
-                        touchX[i], touchY[i], rHalo,
-                        haloCenter, 0x00000000, Shader.TileMode.CLAMP
-                ));
-                canvas.drawCircle(touchX[i], touchY[i], rHalo, haloPaint);
-                canvas.drawCircle(touchX[i], touchY[i], 20f * dp, ringPaint);
+                drawCursorArrow(canvas, touchX[i], touchY[i], dp);
             }
         }
     }
