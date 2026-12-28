@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer touchpad rounded body -->
+    <path
+        android:fillColor="#161C2C"
+        android:strokeColor="#3B82F6"
+        android:strokeWidth="3.2"
+        android:pathData="M30,30 L78,30 C83.5,30 88,34.5 88,40 L88,68 C88,73.5 83.5,78 78,78 L30,78 C24.5,78 20,73.5 20,68 L20,40 C20,34.5 24.5,30 30,30 Z" />
+
+    <!-- Subtle bottom button divider -->
+    <path
+        android:strokeColor="#2C3A57"
+        android:strokeWidth="1.6"
+        android:pathData="M24,66 L84,66" />
+    <path
+        android:strokeColor="#2C3A57"
+        android:strokeWidth="1.6"
+        android:pathData="M54,66 L54,75" />
+
+    <!-- Subtle wireless signal arcs top-right -->
+    <path
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M67,41 C70.5,41 73.5,44 73.5,47.5" />
+    <path
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M67,35.5 C73.5,35.5 79,41 79,47.5" />
+
+    <!-- Precision white pointer arrow -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:strokeColor="#0D111A"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M41,38 L41,59 L46.8,54.2 L51.4,62 L55.4,59.7 L50.8,52 L58,52 Z" />
+</vector>
