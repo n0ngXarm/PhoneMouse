@@ -41,7 +41,9 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -262,19 +264,81 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lbLp.bottomMargin = (int) (8 * dp);
 
-        final String[] lastText = new String[] { "" };
-        final boolean[] suppressWatcher = new boolean[] { false };
+        final StringBuilder visualBuf = new StringBuilder();
+        final EditText liveInput = new EditText(this) {
+            @Override
+            public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                outAttrs.imeOptions = EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+                return new BaseInputConnection(this, false) {
+                    @Override
+                    public boolean commitText(CharSequence text, int newCursorPosition) {
+                        if (text != null && text.length() > 0) {
+                            String s = text.toString();
+                            visualBuf.append(s);
+                            if (visualBuf.length() > 48) {
+                                visualBuf.delete(0, visualBuf.length() - 48);
+                            }
+                            setText(visualBuf.toString());
+                            syncTextDiff(0, s);
+                        }
+                        return true;
+                    }
 
-        EditText liveInput = new EditText(this);
-        liveInput.setHint("Tap to type live...");
+                    @Override
+                    public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+                        int count = Math.max(1, beforeLength);
+                        for (int i = 0; i < count && visualBuf.length() > 0; i++) {
+                            visualBuf.deleteCharAt(visualBuf.length() - 1);
+                        }
+                        setText(visualBuf.toString());
+                        syncTextDiff(count, "");
+                        return true;
+                    }
+
+                    @Override
+                    public boolean sendKeyEvent(KeyEvent event) {
+                        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                            int kc = event.getKeyCode();
+                            if (kc == KeyEvent.KEYCODE_DEL) {
+                                if (visualBuf.length() > 0) {
+                                    visualBuf.deleteCharAt(visualBuf.length() - 1);
+                                }
+                                setText(visualBuf.toString());
+                                    syncTextDiff(1, "");
+                                return true;
+                            } else if (kc == KeyEvent.KEYCODE_ENTER) {
+                                hapticTick();
+                                visualBuf.setLength(0);
+                                setText("");
+                                executor.execute(() -> sendKeyPress(0, HidKeyMap.KEY_ENTER));
+                                return true;
+                            } else {
+                                int uni = event.getUnicodeChar();
+                                if (uni > 0) {
+                                    String ch = String.valueOf((char) uni);
+                                    visualBuf.append(ch);
+                                    if (visualBuf.length() > 48) {
+                                        visualBuf.delete(0, visualBuf.length() - 48);
+                                    }
+                                    setText(visualBuf.toString());
+                                            syncTextDiff(0, ch);
+                                    return true;
+                                }
+                            }
+                        }
+                        return super.sendKeyEvent(event);
+                    }
+                };
+            }
+        };
+        liveInput.setHint("Tap to type live (TH/EN)...");
         liveInput.setHintTextColor(0xFF64748B);
         liveInput.setTextColor(0xFFF1F5F9);
         liveInput.setTextSize(13.5f);
         liveInput.setSingleLine(true);
-        liveInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        liveInput.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        liveInput.setCursorVisible(false);
         GradientDrawable inBg = new GradientDrawable();
         inBg.setColor(0xFF121622);
         inBg.setCornerRadius(12 * dp);
@@ -282,49 +346,19 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         liveInput.setBackground(inBg);
         liveInput.setPadding((int) (12 * dp), (int) (7 * dp), (int) (12 * dp), (int) (7 * dp));
 
-        liveInput.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (suppressWatcher[0]) return;
-                String prev = lastText[0];
-                String curr = s.toString();
-                if (curr.equals(prev)) return;
-                lastText[0] = curr;
-                int minLen = Math.min(prev.length(), curr.length());
-                int prefix = 0;
-                while (prefix < minLen && prev.charAt(prefix) == curr.charAt(prefix)) {
-                    prefix++;
-                }
-                syncTextDiff(prev.length() - prefix, curr.substring(prefix));
-            }
-        });
-
-        liveInput.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DEL) {
-                if (liveInput.getText().length() == 0) {
-                    hapticTick();
-                    executor.execute(() -> sendKeyPress(0, HidKeyMap.KEY_BACKSPACE));
-                    return true;
-                }
-            }
-            return false;
-        });
-
         liveInput.setOnEditorActionListener((tv, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
                 hapticTick();
-                executor.execute(() -> sendKeyPress(0, HidKeyMap.KEY_ENTER));
-                suppressWatcher[0] = true;
+                visualBuf.setLength(0);
                 liveInput.setText("");
-                lastText[0] = "";
-                suppressWatcher[0] = false;
+                executor.execute(() -> sendKeyPress(0, HidKeyMap.KEY_ENTER));
                 return true;
             }
             return false;
         });
+
+        final String[] lastText = new String[] { "" };
+        final boolean[] suppressWatcher = new boolean[] { false };
 
         liveBar.addView(liveInput, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -357,10 +391,8 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                 executor.execute(() -> sendKeyPress(HidMouseDescriptor.MOD_LEFT_CTRL, HidKeyMap.KEY_L));
             } else {
                 sendUrl(txt);
-                suppressWatcher[0] = true;
+                visualBuf.setLength(0);
                 liveInput.setText("");
-                lastText[0] = "";
-                suppressWatcher[0] = false;
             }
         });
         LinearLayout.LayoutParams chipLp1 = new LinearLayout.LayoutParams(
@@ -371,7 +403,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         Button langChip = makePillButton("EN/TH", 0xFF1E3A8A, v -> {
             hapticTick();
             isThaiLayout = !isThaiLayout;
-            executor.execute(() -> sendKeyPress(HidMouseDescriptor.MOD_LEFT_GUI, HidKeyMap.KEY_SPACE));
+            executor.execute(this::sendPcLangSwitchHotkey);
         });
         LinearLayout.LayoutParams chipLp2 = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, (int) (36 * dp));
@@ -379,10 +411,8 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         rowEdit.addView(langChip, chipLp2);
 
         Button clearChip = makePillButton("Clear", 0xFF171D2D, v -> {
-            suppressWatcher[0] = true;
+            visualBuf.setLength(0);
             liveInput.setText("");
-            lastText[0] = "";
-            suppressWatcher[0] = false;
         });
         LinearLayout.LayoutParams chipLp3 = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, (int) (36 * dp));
