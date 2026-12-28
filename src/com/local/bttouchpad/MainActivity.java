@@ -94,6 +94,9 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private TextView statusText;
     private View statusDot;
     private TouchpadView touchpadView;
+    private FrameLayout touchpadContainer;
+    private Button mouseGraphicBtn;
+    private boolean showMouseGraphic = true;
     private Button airBtn;
     private Button screenBtn;
     private Button langBadgeBtn;
@@ -141,6 +144,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         invertAirX = prefs.getBoolean("invert_air_x", false);
         invertAirY = prefs.getBoolean("invert_air_y", false);
         naturalScroll = prefs.getBoolean("natural_scroll", true);
+        showMouseGraphic = prefs.getBoolean("show_mouse_graphic", true);
         langSwitchMode = prefs.getInt("lang_switch_mode", 0);
         streamUrl = prefs.getString(PREF_STREAM_URL, "");
 
@@ -531,9 +535,11 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         screenLp.rightMargin = (int) (10 * dp);
         midRow.addView(screenPane, screenLp);
 
-        // Touchpad surface (tapping touchpad hides soft keyboard cleanly)
+        // Touchpad container (allows floating 🖱 toggle button in bottom-left corner inside the frame)
+        touchpadContainer = new FrameLayout(this);
         touchpadView = new TouchpadView(this, this);
         touchpadView.setSettings(sensitivity, scrollSensitivity, naturalScroll);
+        touchpadView.setShowMouseGraphic(showMouseGraphic);
         touchpadView.setOnTouchListener((v, ev) -> {
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && liveInput.hasFocus()) {
                 liveInput.clearFocus();
@@ -544,9 +550,28 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             }
             return false;
         });
+        touchpadContainer.addView(touchpadView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        mouseGraphicBtn = makePillButton("🖱", showMouseGraphic ? 0xCC1E3A8A : 0xAA171D2D, v -> {
+            hapticTick();
+            showMouseGraphic = !showMouseGraphic;
+            prefs.edit().putBoolean("show_mouse_graphic", showMouseGraphic).apply();
+            touchpadView.setShowMouseGraphic(showMouseGraphic);
+            GradientDrawable bg = (GradientDrawable) mouseGraphicBtn.getBackground();
+            bg.setColor(showMouseGraphic ? 0xCC1E3A8A : 0xAA171D2D);
+            bg.setStroke((int) (1 * dp), showMouseGraphic ? 0xFF3B82F6 : 0xFF273145);
+            mouseGraphicBtn.setBackground(bg);
+        });
+        FrameLayout.LayoutParams mgLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, (int) (32 * dp), Gravity.BOTTOM | Gravity.START);
+        mgLp.leftMargin = (int) (10 * dp);
+        mgLp.bottomMargin = (int) (10 * dp);
+        touchpadContainer.addView(mouseGraphicBtn, mgLp);
+
         LinearLayout.LayoutParams tpLp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f);
-        midRow.addView(touchpadView, tpLp);
+        midRow.addView(touchpadContainer, tpLp);
         root.addView(midRow, midLp);
 
         // Unified glass click bar (LEFT | RIGHT) like a real hardware trackpad
@@ -607,7 +632,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             // Stack Mini Screen vertically above Touchpad in Portrait
             midRowLayout.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams spLp = (LinearLayout.LayoutParams) screenPane.getLayoutParams();
-            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadView.getLayoutParams();
+            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadContainer.getLayoutParams();
             spLp.width = LinearLayout.LayoutParams.MATCH_PARENT;
             spLp.height = 0;
             spLp.rightMargin = 0;
@@ -615,7 +640,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             tpLp.width = LinearLayout.LayoutParams.MATCH_PARENT;
             tpLp.height = 0;
             screenPane.setLayoutParams(spLp);
-            touchpadView.setLayoutParams(tpLp);
+            touchpadContainer.setLayoutParams(tpLp);
         } else {
             btnLp.bottomMargin = 0;
             btnLp.topMargin = 0;
@@ -625,7 +650,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             // Side-by-side Mini Screen + Touchpad in Landscape
             midRowLayout.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams spLp = (LinearLayout.LayoutParams) screenPane.getLayoutParams();
-            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadView.getLayoutParams();
+            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadContainer.getLayoutParams();
             spLp.width = 0;
             spLp.height = LinearLayout.LayoutParams.MATCH_PARENT;
             spLp.bottomMargin = 0;
@@ -633,7 +658,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             tpLp.width = 0;
             tpLp.height = LinearLayout.LayoutParams.MATCH_PARENT;
             screenPane.setLayoutParams(spLp);
-            touchpadView.setLayoutParams(tpLp);
+            touchpadContainer.setLayoutParams(tpLp);
         }
         midRowLayout.setLayoutParams(midLp);
     }
@@ -1877,7 +1902,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             screenFullscreen = false;
             applyFullscreenState();
             screenPane.setVisibility(View.GONE);
-            touchpadView.setVisibility(View.VISIBLE);
+            touchpadContainer.setVisibility(View.VISIBLE);
             return;
         }
 
@@ -1901,7 +1926,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private void applyFullscreenState() {
         float dp = getResources().getDisplayMetrics().density;
         LinearLayout.LayoutParams spLp = (LinearLayout.LayoutParams) screenPane.getLayoutParams();
-        LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadView.getLayoutParams();
+        LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadContainer.getLayoutParams();
         LinearLayout.LayoutParams midLp = (LinearLayout.LayoutParams) ((View) screenPane.getParent()).getLayoutParams();
         if (spLp == null || tpLp == null || midLp == null) return;
 
@@ -1910,7 +1935,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             liveBarLayout.setVisibility(View.GONE);
             shortcutPanelLayout.setVisibility(View.GONE);
             bottomBtnRow.setVisibility(View.GONE);
-            touchpadView.setVisibility(View.GONE);
+            touchpadContainer.setVisibility(View.GONE);
             rootLayout.setPadding(0, 0, 0, 0);
             midLp.bottomMargin = 0;
             spLp.weight = 1f;
@@ -1930,7 +1955,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             topBar.setVisibility(View.VISIBLE);
             liveBarLayout.setVisibility(View.VISIBLE);
             bottomBtnRow.setVisibility(View.VISIBLE);
-            touchpadView.setVisibility(View.VISIBLE);
+            touchpadContainer.setVisibility(View.VISIBLE);
             rootLayout.setPadding(pad, (int) (8 * dp), pad, pad);
             midLp.bottomMargin = (int) (10 * dp);
             spLp.weight = 0.85f;
@@ -1942,7 +1967,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         }
         ((View) screenPane.getParent()).setLayoutParams(midLp);
         screenPane.setLayoutParams(spLp);
-        touchpadView.setLayoutParams(tpLp);
+        touchpadContainer.setLayoutParams(tpLp);
         applyOrientationLayout(isPortrait());
     }
 

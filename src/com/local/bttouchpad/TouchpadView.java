@@ -70,6 +70,7 @@ public class TouchpadView extends View {
     private int drawCount = 0;
     private boolean connected = false;
     private boolean airMouseActive = false;
+    private boolean showMouseGraphic = true;
 
     public TouchpadView(Context context, Listener listener) {
         super(context);
@@ -152,6 +153,11 @@ public class TouchpadView extends View {
         updateAccent();
     }
 
+    public void setShowMouseGraphic(boolean show) {
+        this.showMouseGraphic = show;
+        invalidate();
+    }
+
     public void setSettings(float sensitivity, float scrollSensitivity, boolean naturalScroll) {
         this.sensitivity = sensitivity;
         this.scrollSensitivity = scrollSensitivity;
@@ -212,26 +218,38 @@ public class TouchpadView extends View {
         canvas.drawText("1F Move / Tap  •  2F Scroll / Right  •  3F Middle", cx, bottom + 40f * dp, hintPaint);
     }
 
-    private void drawCursorArrow(Canvas canvas, float x, float y, float dp) {
+    private void drawMiniMouseAt(Canvas canvas, float x, float y, float dp) {
         int haloCenter = airMouseActive ? 0x6610B981 : 0x663B82F6;
-        float rHalo = 40f * dp;
+        float rHalo = 44f * dp;
         haloPaint.setShader(new RadialGradient(x, y, rHalo, haloCenter, 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawCircle(x, y, rHalo, haloPaint);
 
-        // Crisp vector mouse pointer arrow tip at (x, y)
-        float s = 24f * dp;
-        cursorPath.reset();
-        cursorPath.moveTo(x, y);
-        cursorPath.lineTo(x, y + s);
-        cursorPath.lineTo(x + s * 0.27f, y + s * 0.77f);
-        cursorPath.lineTo(x + s * 0.46f, y + s * 1.14f);
-        cursorPath.lineTo(x + s * 0.63f, y + s * 1.05f);
-        cursorPath.lineTo(x + s * 0.44f, y + s * 0.68f);
-        cursorPath.lineTo(x + s * 0.76f, y + s * 0.68f);
-        cursorPath.close();
+        if (!showMouseGraphic) return;
 
-        canvas.drawPath(cursorPath, cursorFillPaint);
-        canvas.drawPath(cursorPath, cursorStrokePaint);
+        // Sleek glowing mini real mouse silhouette centered on fingertip
+        float mw = 30f * dp;
+        float mh = 44f * dp;
+        float left = x - mw * 0.5f;
+        float top = y - mh * 0.5f;
+        float right = x + mw * 0.5f;
+        float bottom = y + mh * 0.5f;
+        float corner = mw * 0.48f;
+
+        mouseRect.set(left, top, right, bottom);
+        canvas.drawRoundRect(mouseRect, corner, corner, mouseFillPaint);
+        canvas.drawRoundRect(mouseRect, corner, corner, mouseStrokePaint);
+
+        // Left/Right button seam
+        float seamY = top + mh * 0.42f;
+        canvas.drawLine(left + 1.5f * dp, seamY, right - 1.5f * dp, seamY, mouseStrokePaint);
+        canvas.drawLine(x, top + 1.5f * dp, x, seamY, mouseStrokePaint);
+
+        // Glowing scroll wheel pill
+        float ww = mw * 0.18f;
+        float wh = mh * 0.20f;
+        float wy = top + mh * 0.14f;
+        wheelRect.set(x - ww * 0.5f, wy, x + ww * 0.5f, wy + wh);
+        canvas.drawRoundRect(wheelRect, ww * 0.5f, ww * 0.5f, mouseWheelPaint);
     }
 
     @Override
@@ -261,10 +279,19 @@ public class TouchpadView extends View {
         canvas.drawRoundRect(rect, radius, radius, borderPaint);
 
         if (drawCount == 0) {
-            drawCenterMouse(canvas, w / 2f, h / 2f, dp);
+            if (showMouseGraphic) {
+                drawCenterMouse(canvas, w / 2f, h / 2f, dp);
+            } else {
+                String title = airMouseActive
+                        ? "AIR MOUSE ACTIVE"
+                        : (connected ? "PHONEMOUSE READY" : "TAP STATUS TO CONNECT");
+                titlePaint.setColor(airMouseActive ? 0xFF34D399 : (connected ? 0xFF60A5FA : 0xFF64748B));
+                canvas.drawText(title, w / 2f, h / 2f - 6f * dp, titlePaint);
+                canvas.drawText("1F Move / Tap  •  2F Scroll / Right  •  3F Middle", w / 2f, h / 2f + 16f * dp, hintPaint);
+            }
         } else {
             for (int i = 0; i < drawCount; i++) {
-                drawCursorArrow(canvas, touchX[i], touchY[i], dp);
+                drawMiniMouseAt(canvas, touchX[i], touchY[i], dp);
             }
         }
     }
