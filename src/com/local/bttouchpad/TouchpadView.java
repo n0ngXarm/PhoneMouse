@@ -383,7 +383,7 @@ public class TouchpadView extends View {
                     }
                     if (!moveUnlocked) break;
                     float mag = (float) Math.hypot(dx, dy);
-                    float accel = 1.0f + Math.min(mag / 18f, 1.8f);
+                    float accel = 1.0f + Math.min(mag / 40f, 0.9f);
                     remX += dx * sensitivity * accel;
                     remY += dy * sensitivity * accel;
                     int ix = (int) remX;

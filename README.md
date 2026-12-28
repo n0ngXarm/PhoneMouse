@@ -91,7 +91,7 @@ python3 pc-screen-server.py
 
 | ไฟล์ | SHA-256 Checksum |
 |---|---|
-| `bt-touchpad.apk` | `bc84fa966b7b4a3ee366bb9ce808f2ad887788304e8ded4abb81f9bb30adddcd` |
+| `bt-touchpad.apk` | `2f24687bcc94a2f61e41e422e141491bb6d9b6339d71f80f14095b763a6c2a36` |
 | `BT-Touchpad-Windows.exe` | `8a6279e5ce639da163a1c0c6b8b2de3e8505ec5ba80aaa092e0a0aaac4457b2e` |
 | `pc-screen-server.py` | `41994594a07b1b987edc6c656273ff2cc62b2263af1d7b8b445934ede0ee489a` |
 

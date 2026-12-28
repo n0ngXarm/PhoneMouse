@@ -126,7 +126,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private float airRemX = 0f;
     private float airRemY = 0f;
 
-    private float sensitivity = 1.6f;
+    private float sensitivity = 0.9f;
     private float scrollSensitivity = 0.08f;
     private boolean naturalScroll = true;
     private volatile boolean isThaiLayout = false;
@@ -138,7 +138,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        sensitivity = prefs.getFloat("sens", 1.6f);
+        sensitivity = prefs.getFloat("sens", 0.9f);
         scrollSensitivity = prefs.getFloat("scroll_sens", 0.08f);
         airSpeed = prefs.getFloat("air_speed", 22f);
         invertAirX = prefs.getBoolean("invert_air_x", false);
@@ -1610,11 +1610,14 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         box.addView(sLabel);
 
         SeekBar sBar = new SeekBar(this);
-        sBar.setMax(35); // 0.5x to 4.0x
-        sBar.setProgress(Math.round((sensitivity - 0.5f) * 10f));
+        sBar.setMax(28); // 0.2x to 3.0x
+        int curProg = Math.round((sensitivity - 0.2f) * 10f);
+        if (curProg < 0) curProg = 0;
+        if (curProg > 28) curProg = 28;
+        sBar.setProgress(curProg);
         sBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int prog, boolean fromUser) {
-                sLabel.setText(String.format("Pointer Speed: %.1fx", 0.5f + prog / 10f));
+                sLabel.setText(String.format("Pointer Speed: %.1fx", 0.2f + prog / 10f));
             }
             @Override public void onStartTrackingTouch(SeekBar sb) {}
             @Override public void onStopTrackingTouch(SeekBar sb) {}
@@ -1692,7 +1695,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                 .setTitle("Touchpad Settings")
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
-                    sensitivity = 0.5f + sBar.getProgress() / 10f;
+                    sensitivity = 0.2f + sBar.getProgress() / 10f;
                     scrollSensitivity = 0.01f + scBar.getProgress() / 100f;
                     airSpeed = 5f + airBar.getProgress();
                     invertAirX = invXBox.isChecked();
