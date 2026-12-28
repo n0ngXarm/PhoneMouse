@@ -93,6 +93,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private TouchpadView touchpadView;
     private Button airBtn;
     private Button screenBtn;
+    private Button langBadgeBtn;
     private LinearLayout rootLayout;
     private LinearLayout topBar;
     private LinearLayout liveBarLayout;
@@ -122,6 +123,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private float scrollSensitivity = 0.08f;
     private boolean naturalScroll = true;
     private volatile boolean isThaiLayout = false;
+    private int langSwitchMode = 0; // 0=Super+Space, 1=Alt+Shift, 2=Grave(`), 3=Manual/Off
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -135,6 +137,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         invertAirX = prefs.getBoolean("invert_air_x", false);
         invertAirY = prefs.getBoolean("invert_air_y", false);
         naturalScroll = prefs.getBoolean("natural_scroll", true);
+        langSwitchMode = prefs.getInt("lang_switch_mode", 0);
         streamUrl = prefs.getString(PREF_STREAM_URL, "");
 
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
@@ -322,6 +325,22 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         });
 
         liveBar.addView(liveInput, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        langBadgeBtn = makePillButton("EN", 0xFF1E3A8A, v -> {
+            hapticTick();
+            isThaiLayout = !isThaiLayout;
+            updateLangBadgeUi();
+            executor.execute(this::sendPcLangSwitchHotkey);
+        });
+        langBadgeBtn.setOnLongClickListener(v -> {
+            // Long-press resyncs local TH/EN state without toggling PC
+            hapticTick();
+            isThaiLayout = !isThaiLayout;
+            updateLangBadgeUi();
+            Toast.makeText(this, "Synced local state -> " + (isThaiLayout ? "TH" : "EN"), Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        liveBar.addView(langBadgeBtn, pillLp(dp));
 
         Button pasteBtn = makePillButton("📋", 0xFF171D2D, v -> {
             hapticTick();
@@ -513,15 +532,29 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         midRow.addView(touchpadView, tpLp);
         root.addView(midRow, midLp);
 
-        // Clean 2-button split (3-finger tap = Middle Click)
+        // Unified glass click bar (LEFT | RIGHT) like a real hardware trackpad
         bottomBtnRow = new LinearLayout(this);
         LinearLayout btnRow = bottomBtnRow;
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable barBg = new GradientDrawable();
+        barBg.setColor(0xFF111623);
+        barBg.setCornerRadius(16 * dp);
+        barBg.setStroke((int) (1.2f * dp), 0xFF232C42);
+        btnRow.setBackground(barBg);
+        btnRow.setClipToOutline(true);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (int) (54 * dp));
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (50 * dp));
 
-        btnRow.addView(makeMouseButton("LEFT", HidMouseDescriptor.BTN_LEFT), btnLp(dp, 1f, true));
-        btnRow.addView(makeMouseButton("RIGHT", HidMouseDescriptor.BTN_RIGHT), btnLp(dp, 1f, false));
+        btnRow.addView(makeUnifiedClickButton("LEFT", HidMouseDescriptor.BTN_LEFT),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF232C42);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams((int) (1.2f * dp), LinearLayout.LayoutParams.MATCH_PARENT);
+        divLp.topMargin = (int) (10 * dp);
+        divLp.bottomMargin = (int) (10 * dp);
+        btnRow.addView(divider, divLp);
+        btnRow.addView(makeUnifiedClickButton("RIGHT", HidMouseDescriptor.BTN_RIGHT),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         root.addView(btnRow, rowLp);
 
         setContentView(root);
@@ -561,6 +594,40 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                 0, LinearLayout.LayoutParams.MATCH_PARENT, weight);
         if (rightGap) lp.rightMargin = (int) (8 * dp);
         return lp;
+    }
+
+    private Button makeUnifiedClickButton(String label, byte mask) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(0xFF94A3B8);
+        b.setTextSize(12f);
+        b.setLetterSpacing(0.14f);
+        b.setStateListAnimator(null);
+        b.setBackgroundColor(Color.TRANSPARENT);
+
+        b.setOnTouchListener((v, ev) -> {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                b.setBackgroundColor(0x333B82F6);
+                b.setTextColor(0xFFF1F5F9);
+                hapticTick();
+                synchronized (reportLock) {
+                    physicalMask |= mask;
+                }
+                sendReport(0, 0, 0, 0);
+                return true;
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                b.setBackgroundColor(Color.TRANSPARENT);
+                b.setTextColor(0xFF94A3B8);
+                synchronized (reportLock) {
+                    physicalMask &= ~mask;
+                }
+                sendReport(0, 0, 0, 0);
+                return true;
+            }
+            return false;
+        });
+        return b;
     }
 
     private Button makeMouseButton(String label, byte mask) {
@@ -1166,6 +1233,52 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         syncTextDiff(0, text);
     }
 
+    private void updateLangBadgeUi() {
+        mainHandler.post(() -> {
+            if (langBadgeBtn == null) return;
+            float dp = getResources().getDisplayMetrics().density;
+            langBadgeBtn.setText(isThaiLayout ? "TH" : "EN");
+            GradientDrawable bg = (GradientDrawable) langBadgeBtn.getBackground();
+            bg.setColor(isThaiLayout ? 0xFF065F46 : 0xFF1E3A8A);
+            bg.setStroke((int) (1 * dp), isThaiLayout ? 0xFF34D399 : 0xFF60A5FA);
+            langBadgeBtn.setBackground(bg);
+        });
+    }
+
+    private void sendPcLangSwitchHotkey() {
+        if (langSwitchMode == 0) {
+            // Super + Space (GNOME / Fedora / Windows 10-11)
+            sendKeyPress(HidMouseDescriptor.MOD_LEFT_GUI, HidKeyMap.KEY_SPACE);
+        } else if (langSwitchMode == 1) {
+            // Left Alt + Left Shift (Windows classic)
+            sendKeyPress(HidMouseDescriptor.MOD_LEFT_ALT | HidMouseDescriptor.MOD_LEFT_SHIFT, 0);
+        } else if (langSwitchMode == 2) {
+            // Grave / Tilde (`) (Thai Windows standard)
+            sendKeyPress(0, 0x35);
+        }
+    }
+
+    private void ensurePcLanguageForChar(char ch) {
+        boolean wantThai;
+        if (HidKeyMap.isThaiChar(ch)) {
+            wantThai = true;
+        } else if (HidKeyMap.isLatinLetter(ch)) {
+            wantThai = false;
+        } else {
+            return;
+        }
+        if (wantThai != isThaiLayout) {
+            isThaiLayout = wantThai;
+            updateLangBadgeUi();
+            if (langSwitchMode != 3) {
+                sendPcLangSwitchHotkey();
+                try {
+                    Thread.sleep(65);
+                } catch (InterruptedException ignored) {}
+            }
+        }
+    }
+
     private void syncTextDiff(int backspaces, String added) {
         if (!hasAnyInputTransport()) return;
         executor.execute(() -> {
@@ -1174,11 +1287,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             }
             for (int i = 0; i < added.length(); i++) {
                 char ch = added.charAt(i);
-                if (HidKeyMap.isThaiChar(ch)) {
-                    isThaiLayout = true;
-                } else if (HidKeyMap.isLatinLetter(ch)) {
-                    isThaiLayout = false;
-                }
+                ensurePcLanguageForChar(ch);
                 byte[] mapping = HidKeyMap.fromChar(ch, isThaiLayout);
                 if (mapping == null) continue;
                 sendKeyPress(mapping[0], mapping[1]);
@@ -1424,6 +1533,22 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         invYBox.setChecked(invertAirY);
         box.addView(invYBox);
 
+        final String[] langModes = new String[] {
+                "Auto-Sync: Super + Space (Fedora / Win)",
+                "Auto-Sync: Alt + Shift (Windows)",
+                "Auto-Sync: Grave ` (Thai Windows)",
+                "Manual Only (No auto-switch)"
+        };
+        final int[] chosenLang = new int[] { langSwitchMode };
+        Button langModeBtn = makePillButton(langModes[langSwitchMode], 0xFF171D2D, v -> {
+            chosenLang[0] = (chosenLang[0] + 1) % langModes.length;
+            ((Button) v).setText(langModes[chosenLang[0]]);
+        });
+        LinearLayout.LayoutParams lmLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (38 * dp));
+        lmLp.topMargin = (int) (12 * dp);
+        box.addView(langModeBtn, lmLp);
+
         new AlertDialog.Builder(this)
                 .setTitle("Touchpad Settings")
                 .setView(box)
@@ -1434,6 +1559,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                     invertAirX = invXBox.isChecked();
                     invertAirY = invYBox.isChecked();
                     naturalScroll = natBox.isChecked();
+                    langSwitchMode = chosenLang[0];
                     prefs.edit()
                             .putFloat("sens", sensitivity)
                             .putFloat("scroll_sens", scrollSensitivity)
@@ -1441,6 +1567,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
                             .putBoolean("invert_air_x", invertAirX)
                             .putBoolean("invert_air_y", invertAirY)
                             .putBoolean("natural_scroll", naturalScroll)
+                            .putInt("lang_switch_mode", langSwitchMode)
                             .apply();
                     touchpadView.setSettings(sensitivity, scrollSensitivity, naturalScroll);
                 })

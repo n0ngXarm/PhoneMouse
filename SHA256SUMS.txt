@@ -1,3 +1,3 @@
-e0c334088550b3c4800a97dc7cfcced4c391468fdec72e8724eba233f01765b4  bt-touchpad.apk
+e8bf7e1a618b569354a1ecd887e9b23c1e711a91002766200f438fd05c9dbba9  bt-touchpad.apk
 8a6279e5ce639da163a1c0c6b8b2de3e8505ec5ba80aaa092e0a0aaac4457b2e  BT-Touchpad-Windows.exe
 41994594a07b1b987edc6c656273ff2cc62b2263af1d7b8b445934ede0ee489a  pc-screen-server.py

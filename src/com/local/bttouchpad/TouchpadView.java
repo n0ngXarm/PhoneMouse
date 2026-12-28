@@ -2,8 +2,11 @@ package com.local.bttouchpad;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,13 +23,15 @@ public class TouchpadView extends View {
     private final Listener listener;
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint innerHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint accentMarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint outerRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final RectF innerRect = new RectF();
 
     private float sensitivity = 1.6f;
     private float scrollSensitivity = 0.08f;
@@ -62,48 +67,60 @@ public class TouchpadView extends View {
         super(context);
         this.listener = listener;
         float dp = context.getResources().getDisplayMetrics().density;
+        float sp = context.getResources().getDisplayMetrics().scaledDensity;
 
-        bgPaint.setColor(0xFF10141E);
         bgPaint.setStyle(Paint.Style.FILL);
 
-        borderPaint.setColor(0xFF232B3B);
+        borderPaint.setColor(0xFF232C42);
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(1.5f * dp);
+        borderPaint.setStrokeWidth(1.4f * dp);
 
-        gridPaint.setColor(0xFF1B2231);
+        innerHighlightPaint.setColor(0x14FFFFFF);
+        innerHighlightPaint.setStyle(Paint.Style.STROKE);
+        innerHighlightPaint.setStrokeWidth(1f * dp);
+
+        gridPaint.setColor(0xFF1A2233);
         gridPaint.setStyle(Paint.Style.FILL);
 
-        float sp = context.getResources().getDisplayMetrics().scaledDensity;
+        accentMarkPaint.setColor(0xFF334155);
+        accentMarkPaint.setStyle(Paint.Style.STROKE);
+        accentMarkPaint.setStrokeWidth(1.6f * dp);
+        accentMarkPaint.setStrokeCap(Paint.Cap.ROUND);
+
         titlePaint.setColor(0xFF94A3B8);
         titlePaint.setTextAlign(Paint.Align.CENTER);
-        titlePaint.setTextSize(15f * sp);
+        titlePaint.setTextSize(13.5f * sp);
+        titlePaint.setLetterSpacing(0.14f);
         titlePaint.setFakeBoldText(true);
 
         hintPaint.setColor(0xFF475569);
         hintPaint.setTextAlign(Paint.Align.CENTER);
-        hintPaint.setTextSize(12f * sp);
+        hintPaint.setTextSize(11.5f * sp);
 
-        dotPaint.setColor(0x403B82F6);
-        dotPaint.setStyle(Paint.Style.FILL);
-
-        ringPaint.setColor(0xCC60A5FA);
+        ringPaint.setColor(0xDD60A5FA);
         ringPaint.setStyle(Paint.Style.STROKE);
-        ringPaint.setStrokeWidth(2f * dp);
+        ringPaint.setStrokeWidth(1.8f * dp);
+    }
 
-        outerRingPaint.setColor(0x3360A5FA);
-        outerRingPaint.setStyle(Paint.Style.STROKE);
-        outerRingPaint.setStrokeWidth(1.2f * dp);
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (h > 0) {
+            bgPaint.setShader(new LinearGradient(
+                    0, 0, 0, h,
+                    0xFF141927, 0xFF0B0E16,
+                    Shader.TileMode.CLAMP
+            ));
+        }
     }
 
     private void updateAccent() {
-        int border = connected ? (airMouseActive ? 0xFF10B981 : 0xFF3B82F6) : 0xFF232B3B;
-        int dot = airMouseActive ? 0x4010B981 : 0x403B82F6;
-        int ring = airMouseActive ? 0xCC34D399 : 0xCC60A5FA;
-        int outer = airMouseActive ? 0x3334D399 : 0x3360A5FA;
+        int border = connected ? (airMouseActive ? 0xFF10B981 : 0xFF3B82F6) : 0xFF232C42;
+        int mark = connected ? (airMouseActive ? 0x8834D399 : 0x8860A5FA) : 0xFF334155;
+        int ring = airMouseActive ? 0xDD34D399 : 0xDD60A5FA;
         borderPaint.setColor(border);
-        dotPaint.setColor(dot);
+        accentMarkPaint.setColor(mark);
         ringPaint.setColor(ring);
-        outerRingPaint.setColor(outer);
         invalidate();
     }
 
@@ -126,38 +143,54 @@ public class TouchpadView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float dp = getResources().getDisplayMetrics().density;
-        float pad = 2f * dp;
+        float w = getWidth();
+        float h = getHeight();
+        float pad = 1.5f * dp;
         float radius = 22f * dp;
-        rect.set(pad, pad, getWidth() - pad, getHeight() - pad);
+
+        rect.set(pad, pad, w - pad, h - pad);
         canvas.drawRoundRect(rect, radius, radius, bgPaint);
 
-        // Subtle precision dot-grid texture
-        float step = 28f * dp;
-        float inset = 24f * dp;
-        float dotR = 1.4f * dp;
-        for (float y = inset; y < getHeight() - inset; y += step) {
-            for (float x = inset; x < getWidth() - inset; x += step) {
+        // Subtle precision dot-grid
+        float step = 30f * dp;
+        float inset = 28f * dp;
+        float dotR = 1.2f * dp;
+        for (float y = inset; y < h - inset; y += step) {
+            for (float x = inset; x < w - inset; x += step) {
                 canvas.drawCircle(x, y, dotR, gridPaint);
             }
         }
 
+        // Subtle scroll rail indicator on right edge
+        float railX = w - 12f * dp;
+        float railTop = h * 0.30f;
+        float railBot = h * 0.70f;
+        canvas.drawLine(railX, railTop, railX, railBot, accentMarkPaint);
+
+        // Inner glass bevel + outer rim
+        innerRect.set(pad + 1.5f * dp, pad + 1.5f * dp, w - pad - 1.5f * dp, h - pad - 1.5f * dp);
+        canvas.drawRoundRect(innerRect, radius - 1.5f * dp, radius - 1.5f * dp, innerHighlightPaint);
         canvas.drawRoundRect(rect, radius, radius, borderPaint);
 
         if (drawCount == 0) {
-            float cx = getWidth() / 2f;
-            float cy = getHeight() / 2f;
+            float cx = w / 2f;
+            float cy = h / 2f;
             String title = airMouseActive
                     ? "AIR MOUSE ACTIVE"
-                    : (connected ? "TOUCHPAD READY" : "CONNECT BLUETOOTH TO START");
+                    : (connected ? "TRACKPAD READY" : "TAP STATUS TO CONNECT");
             titlePaint.setColor(airMouseActive ? 0xFF34D399 : (connected ? 0xFF60A5FA : 0xFF64748B));
-            canvas.drawText(title, cx, cy - 10f * dp, titlePaint);
-            canvas.drawText("1 finger: Move / Tap  •  Double-tap & hold: Drag", cx, cy + 16f * dp, hintPaint);
-            canvas.drawText("2 fingers: Scroll / Right click  •  3 fingers: Middle click", cx, cy + 36f * dp, hintPaint);
+            canvas.drawText(title, cx, cy - 8f * dp, titlePaint);
+            canvas.drawText("1F Move / Tap  •  2F Scroll / Right Click  •  3F Middle Click", cx, cy + 16f * dp, hintPaint);
         } else {
+            int haloCenter = airMouseActive ? 0x6610B981 : 0x663B82F6;
+            float rHalo = 44f * dp;
             for (int i = 0; i < drawCount; i++) {
-                canvas.drawCircle(touchX[i], touchY[i], 38f * dp, outerRingPaint);
-                canvas.drawCircle(touchX[i], touchY[i], 24f * dp, dotPaint);
-                canvas.drawCircle(touchX[i], touchY[i], 24f * dp, ringPaint);
+                haloPaint.setShader(new RadialGradient(
+                        touchX[i], touchY[i], rHalo,
+                        haloCenter, 0x00000000, Shader.TileMode.CLAMP
+                ));
+                canvas.drawCircle(touchX[i], touchY[i], rHalo, haloPaint);
+                canvas.drawCircle(touchX[i], touchY[i], 20f * dp, ringPaint);
             }
         }
     }
