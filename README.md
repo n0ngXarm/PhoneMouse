@@ -1,54 +1,112 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="PhoneMouse Icon" width="128" height="128" />
+
 # PhoneMouse (BT Touchpad)
 
-Turn your Android phone into a **native wireless Bluetooth HID Touchpad, Air Mouse, Thai/English Live Keyboard, Media Remote, and optional 720p60 H.264 Mini-Screen Viewer** — with zero software required on the target computer when using Bluetooth!
+**เปลี่ยนมือถือ Android ให้เป็นเมาส์ ทัชแพด Air Mouse คีย์บอร์ดไทย/อังกฤษ รีโมตมีเดีย และหน้าจอเสริม 720p60**
+*Turn your Android phone into a native Bluetooth HID Touchpad, Air Mouse, Thai/English Live Keyboard, Media Remote & optional 720p60 H.264 Screen Viewer.*
 
-Also includes **offline USB & LAN fallback** companions for Windows (standalone `.exe` with GUI, no Python needed) and Linux (Wayland PipeWire + H.264).
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License" /></a>
+  <a href=".github/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/n0ngXarm/PhoneMouse/build.yml?style=for-the-badge&label=CI%20Build" alt="CI Build" /></a>
+  <img src="https://img.shields.io/badge/Standard-Bluetooth%20HID%201.11-0082FC?style=for-the-badge&logo=bluetooth&logoColor=white" alt="Bluetooth HID 1.11" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20Telemetry-10B981?style=for-the-badge" alt="Zero Telemetry" />
+</p>
 
----
-
-## Features
-
-- **Bluetooth HID Combo (Zero host software required — works on Windows, macOS, Linux, iPadOS, Smart TV):**
-  - **Touchpad:** 1-finger move (acceleration + tap deadzone), 1-finger tap (Left click), double-tap & drag, 2-finger tap (Right click), 2-finger 4-way scroll, 3-finger tap (Middle click)
-  - **Air Mouse:** Hardware Gyroscope mode with rotation-aware landscape axes & invert X/Y settings
-  - **Live Realtime Keyboard:** Supports **English (US QWERTY)** + **Thai (Kedmanee)** including layout-aware punctuation, instant Backspace/Enter sync, one-tap **Clipboard Paste**, **Smart URL (`Ctrl+L` + type + `Enter`)**, **`EN/TH`** switcher, and collapsible 2-row shortcuts
-  - **Media & Brightness Remote:** Prev, Play/Pause, Next, Vol-/+, Mute, Brightness-/+
-  - **OLED Landscape Minimal UI** with custom adaptive vector icon and auto-reconnect
-- **Optional 720p60 Hardware H.264 Screen Preview (`📺`):**
-  - GPU-encoded H.264 (`vah264enc` / `openh264enc`) decoded natively on Android via `MediaCodec` (`KEY_LOW_LATENCY`)
-  - Supports **Edge-to-Edge True Fullscreen** mode, LAN UDP Auto-Discovery, USB (`adb reverse`), and Tailscale (`100.x.y.z`)
-- **Offline USB & LAN Input Fallback (No Bluetooth & No Internet required):**
-  - **Windows Companion:** [BT-Touchpad-Windows.exe](BT-Touchpad-Windows.exe) — standalone 2.6 MB native Win32 GUI with embedded icon, 1-click self-installer & Desktop shortcut, Auto-Start, Firewall helper, and Win32 `SendInput`
-  - **Linux Companion:** [pc-screen-server.py](pc-screen-server.py) — Wayland PipeWire H.264 streamer + `/dev/uinput` input server + automatic `adb reverse`
+<p>
+  <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 9+" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Linux-Wayland%20%2F%20Fedora-51A2DA?style=flat-square&logo=fedora&logoColor=white" alt="Linux Wayland" />
+  <img src="https://img.shields.io/badge/Codec-H.264%20Hardware%2060fps-7C3AED?style=flat-square" alt="H.264 60fps" />
+</p>
 
 ---
 
-## Quick Start
+## ดาวน์โหลด (Direct Download)
 
-### 1. Bluetooth Mode (No software on PC!)
-1. Install [bt-touchpad.apk](bt-touchpad.apk) on your Android 9+ phone.
-2. Open **BT Touchpad** → tap the top-left **Status Pill** → **`➕ Pair New Bluetooth Device`**.
-3. Pair from your computer's Bluetooth Settings — works immediately as a real mouse & keyboard!
+คลิกปุ่มด้านล่างเพื่อดาวน์โหลดไฟล์พร้อมใช้งานได้ทันที:
 
-### 2. Windows Companion (Optional — for PCs without Bluetooth)
-- Copy [BT-Touchpad-Windows.exe](BT-Touchpad-Windows.exe) to any Windows 10/11 PC and double-click it (no Python required).
-- Tap **Install to PC & Shortcut** if you want a permanent Desktop/Start Menu shortcut.
-- On your phone, tap the **Status Pill** → **`⚡ Connect via USB / Offline LAN`**.
+<p>
+  <a href="https://github.com/n0ngXarm/PhoneMouse/raw/main/bt-touchpad.apk">
+    <img src="https://img.shields.io/badge/DOWNLOAD%20ANDROID%20APK-bt--touchpad.apk%20(25%20KB)-22C55E?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" height="44" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/n0ngXarm/PhoneMouse/raw/main/BT-Touchpad-Windows.exe">
+    <img src="https://img.shields.io/badge/DOWNLOAD%20WINDOWS-BT--Touchpad--Windows.exe%20(2.6%20MB)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows EXE" height="44" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/n0ngXarm/PhoneMouse/raw/main/pc-screen-server.py">
+    <img src="https://img.shields.io/badge/DOWNLOAD%20LINUX%20SERVER-pc--screen--server.py-7C3AED?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux Server" height="44" />
+  </a>
+</p>
 
-### 3. Linux Wayland Companion (Optional — 720p60 H.264 Screen + USB/LAN Input)
+> **หมายเหตุ:** ถ้าคอมพิวเตอร์ของคุณมี **Bluetooth** อยู่แล้ว — โหลดแค่ **`bt-touchpad.apk`** ลงมือถือตัวเดียวจบ! **ไม่ต้องติดตั้งโปรแกรมใดๆ บนคอมพิวเตอร์เลย**
+
+</div>
+
+---
+
+## ฟีเจอร์เด่น (Features)
+
+| โหมด | รายละเอียด |
+|---|---|
+| **Bluetooth HID (หลัก)** | ฝั่งคอมไม่ต้องลงอะไรเลย ใช้ได้กับ Windows, macOS, Linux, iPadOS, Smart TV |
+| **Touchpad Gestures** | 1 นิ้วเลื่อน/แตะคลิกซ้าย • แตะ 2 ครั้งลาก • 2 นิ้วแตะคลิกขวา/ลาก Scroll 4 ทิศ • 3 นิ้วคลิกกลาง |
+| **Air Mouse (Gyroscope)** | เอียงมือถือคุมเคอร์เซอร์แบบรีโมต รองรับการปรับแกนอัตโนมัติในแนวนอน + Invert X/Y |
+| **Live Keyboard (ไทย/อังกฤษ)** | พิมพ์สดขึ้นคอมทันทีทีละตัว รองรับ **US QWERTY + ไทยเกษมณี** พร้อมปุ่ม `📋 Paste`, `URL`, `EN/TH`, และคีย์ลัด 2 แถว |
+| **Media & Brightness** | ควบคุม Play/Pause, Prev/Next, เพิ่ม/ลดเสียง, Mute, เพิ่ม/ลดความสว่าง |
+| **Mini Screen 720p60 (`📺`)** | สตรีมหน้าจอคอมด้วย Hardware H.264 60fps ถอดรหัสผ่าน `MediaCodec` รองรับเต็มจอ Edge-to-Edge, LAN Auto-Discovery, USB และ Tailscale |
+| **Offline USB / LAN Fallback** | คุมเครื่องที่ **ไม่มี Bluetooth และไม่มีอินเทอร์เน็ต** ได้ผ่านสาย USB หรือ Wi-Fi/LAN ด้วยโปรแกรม Windows `.exe` / Linux `.py` |
+
+---
+
+## วิธีใช้งานแบบเร็ว (Quick Start)
+
+### 1. โหมด Bluetooth (แนะนำ — คอมไม่ต้องลงโปรแกรม)
+1. โหลดและติดตั้ง **`bt-touchpad.apk`** บนมือถือ Android 9 ขึ้นไป
+2. เปิดแอป **BT Touchpad** → แตะ **แถบสถานะมุมซ้ายบน** → เลือก **`➕ Pair New Bluetooth Device (120s)`**
+3. ไปที่ตั้งค่า Bluetooth บนคอมพิวเตอร์ → กดจับคู่ (**Pair**) กับมือถือของคุณ → ใช้งานได้ทันที!
+
+### 2. โหมดเสริมสำหรับ Windows (กรณีคอมไม่มี Bluetooth)
+1. ดาวน์โหลด **`BT-Touchpad-Windows.exe`** (ไม่ต้องลง Python) แล้วดับเบิลคลิกเปิดได้เลย
+2. กด **`Install to PC & Shortcut`** หากต้องการติดตั้งถาวรพร้อมไอคอนบน Desktop / Start Menu
+3. บนมือถือ แตะแถบสถานะมุมซ้ายบน → เลือก **`⚡ Connect via USB / Offline LAN`**
+
+### 3. โหมดเสริมสำหรับ Linux Wayland (ภาพ 720p60 + USB/LAN Input)
 ```bash
 python3 pc-screen-server.py
 ```
 
 ---
 
-## Building from Source
+## มาตรฐานและการตรวจสอบความถูกต้อง (Standards & Verification)
 
-- **Android APK (zero Gradle dependencies, Android SDK 35 + Java 17+):**
+- **มาตรฐานโปรโตคอลสากล:**
+  - **Bluetooth HID 1.11** (Composite Mouse + Keyboard + Consumer Control)
+  - **ITU-T H.264 / AVC** Hardware Video Encoding/Decoding (`vah264enc` + Android `MediaCodec`)
+  - **XDG Desktop Portal & PipeWire** (Linux Wayland Native ScreenCast)
+  - **OSI-Approved MIT License** + **GitHub Actions CI Verification** + **Zero Telemetry Policy** ([SECURITY.md](SECURITY.md))
+- **ตรวจสอบความถูกต้องของไฟล์ด้วย SHA-256 ([SHA256SUMS.txt](SHA256SUMS.txt)):**
+
+| ไฟล์ | SHA-256 Checksum |
+|---|---|
+| `bt-touchpad.apk` | `e0c33408850b3c4800a97dc7cfcced4c391468fdec72e8724eba233f01765b4` |
+| `BT-Touchpad-Windows.exe` | `8a6279e5ce639da163a1c0c6b8b2de3e8505ec5ba80aaa092e0a0aaac4457b2e` |
+| `pc-screen-server.py` | `41994594a07b1b987edc6c656273ff2cc62b2263af1d7b8b445934ede0ee489a` |
+
+> [!NOTE]
+> ไฟล์ `BT-Touchpad-Windows.exe` และ `bt-touchpad.apk` เป็นไฟล์โอเพนซอร์สที่คอมไพล์แบบ self-signed (ไม่ได้ซื้อใบรับรอง Code Signing เชิงพาณิชย์) หาก Windows SmartScreen หรือ Android แจ้งเตือนจากแหล่งที่ไม่รู้จัก สามารถตรวจสอบค่า **SHA-256** หรือคอมไพล์ใหม่เองจากซอร์สโค้ดได้ 100%
+
+---
+
+## วิธี Build จากซอร์สโค้ดเอง
+
+- **Android APK (Android SDK 35 + Java 17+, ไม่ใช้ Gradle):**
   ```bash
   bash build.sh
   ```
-- **Windows EXE (cross-compiled from Linux with Go 1.23+, zero CGO):**
+- **Windows EXE (Go 1.23+, zero CGO):**
   ```bash
   cd windows
   python3 gen_icon.py
@@ -57,7 +115,5 @@ python3 pc-screen-server.py
 
 ---
 
-## Legal Disclaimer & License
-
-- Released under the **[MIT License](LICENSE)**.
-- **IMPORTANT:** Please read **[DISCLAIMER.md](DISCLAIMER.md)** before using this software. This project is strictly intended for authorized personal use on your own devices. Unauthorized access, HID injection, or malicious use is strictly prohibited; the author accepts no liability for any misuse.
+> [!WARNING]
+> **ข้อจำกัดความรับผิดทางกฎหมาย (Legal Disclaimer):** ซอฟต์แวร์นี้เผยแพร่ภายใต้ **[MIT License](LICENSE)** เพื่อการใช้งานส่วนตัวที่ถูกต้องตามกฎหมายบนอุปกรณ์ของตนเองหรือที่ได้รับอนุญาตเท่านั้น ห้ามนำไปใช้ในทางมิชอบหรือผิดกฎหมาย (รวมถึง พ.ร.บ. คอมพิวเตอร์ฯ) ผู้พัฒนาไม่รับผิดชอบต่อความเสียหายหรือผลทางกฎหมายใดๆ จากการใช้งานผิดวัตถุประสงค์ อ่านรายละเอียดเพิ่มเติมใน **[DISCLAIMER.md](DISCLAIMER.md)**

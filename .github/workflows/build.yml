@@ -1,0 +1,39 @@
+name: Build & Verify Binaries
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows EXE (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: Cross-compile BT-Touchpad-Windows.exe
+        working-directory: windows
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o ../BT-Touchpad-Windows.exe .
+          sha256sum ../BT-Touchpad-Windows.exe
+
+  verify-python:
+    name: Verify Linux Companion Script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check pc-screen-server.py
+        run: python3 -m py_compile pc-screen-server.py
+
+  verify-checksums:
+    name: Verify SHA-256 Checksums
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SHA256SUMS.txt
+        run: sha256sum -c SHA256SUMS.txt
