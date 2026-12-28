@@ -1310,16 +1310,55 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     }
 
     private void sendPcLangSwitchHotkey() {
-        if (langSwitchMode == 0) {
-            // Super + Space (GNOME / Fedora / Windows 10-11)
-            sendKeyPress(HidMouseDescriptor.MOD_LEFT_GUI, HidKeyMap.KEY_SPACE);
-        } else if (langSwitchMode == 1) {
-            // Left Alt + Left Shift (Windows classic)
-            sendKeyPress(HidMouseDescriptor.MOD_LEFT_ALT | HidMouseDescriptor.MOD_LEFT_SHIFT, 0);
-        } else if (langSwitchMode == 2) {
-            // Grave / Tilde (`) (Thai Windows standard)
-            sendKeyPress(0, 0x35);
+        if (!isConnected && netInput.isConnected()) {
+            if (langSwitchMode == 0) {
+                netInput.sendKey(HidMouseDescriptor.MOD_LEFT_GUI, HidKeyMap.KEY_SPACE);
+            } else if (langSwitchMode == 1) {
+                netInput.sendKey(HidMouseDescriptor.MOD_LEFT_ALT | HidMouseDescriptor.MOD_LEFT_SHIFT, 0);
+            } else if (langSwitchMode == 2) {
+                netInput.sendKey(0, 0x35);
+            }
+            return;
         }
+        BluetoothHidDevice hd = hidDevice;
+        BluetoothDevice dev = hostDevice;
+        if (hd == null || dev == null || !isConnected || !hasConnectPerm()) return;
+
+        byte[] up = new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 };
+        try {
+            if (langSwitchMode == 0) {
+                // Proper 4-step Super+Space timing for GNOME Mutter & Windows 10/11
+                byte[] gui = new byte[] { HidMouseDescriptor.MOD_LEFT_GUI, 0, 0, 0, 0, 0, 0, 0 };
+                byte[] guiSpace = new byte[] { HidMouseDescriptor.MOD_LEFT_GUI, 0, HidKeyMap.KEY_SPACE, 0, 0, 0, 0, 0 };
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, gui);
+                Thread.sleep(35);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, guiSpace);
+                Thread.sleep(40);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, gui);
+                Thread.sleep(30);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, up);
+                Thread.sleep(90);
+            } else if (langSwitchMode == 1) {
+                // Proper 4-step Alt+Shift timing for Windows
+                byte[] alt = new byte[] { HidMouseDescriptor.MOD_LEFT_ALT, 0, 0, 0, 0, 0, 0, 0 };
+                byte[] altShift = new byte[] { (byte) (HidMouseDescriptor.MOD_LEFT_ALT | HidMouseDescriptor.MOD_LEFT_SHIFT), 0, 0, 0, 0, 0, 0, 0 };
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, alt);
+                Thread.sleep(30);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, altShift);
+                Thread.sleep(40);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, alt);
+                Thread.sleep(25);
+                hd.sendReport(dev, HidMouseDescriptor.REPORT_ID_KEYBOARD, up);
+                Thread.sleep(90);
+            } else if (langSwitchMode == 2) {
+                // Grave / Tilde (`) (Thai Windows standard)
+                sendKeyPress(0, 0x35);
+                Thread.sleep(60);
+            }
+            Log.d(TAG, "sendPcLangSwitchHotkey mode=" + langSwitchMode + " -> " + (isThaiLayout ? "TH" : "EN"));
+        } catch (SecurityException | IllegalStateException e) {
+            Log.w(TAG, "sendPcLangSwitchHotkey failed", e);
+        } catch (InterruptedException ignored) {}
     }
 
     private void ensurePcLanguageForChar(char ch) {
@@ -1336,9 +1375,6 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
             updateLangBadgeUi();
             if (langSwitchMode != 3) {
                 sendPcLangSwitchHotkey();
-                try {
-                    Thread.sleep(65);
-                } catch (InterruptedException ignored) {}
             }
         }
     }
