@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.util.Log;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -98,6 +99,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
     private LinearLayout topBar;
     private LinearLayout liveBarLayout;
     private LinearLayout shortcutPanelLayout;
+    private LinearLayout midRowLayout;
     private LinearLayout bottomBtnRow;
     private FrameLayout screenPane;
     private SurfaceView screenSurface;
@@ -448,8 +450,9 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         root.addView(liveBar, lbLp);
         root.addView(shortcutPanel, scLp);
 
-        // Middle workspace: optional Mini Screen Preview (left) + Touchpad (right)
-        LinearLayout midRow = new LinearLayout(this);
+        // Middle workspace: optional Mini Screen Preview + Touchpad
+        midRowLayout = new LinearLayout(this);
+        LinearLayout midRow = midRowLayout;
         midRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams midLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -558,6 +561,67 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         root.addView(btnRow, rowLp);
 
         setContentView(root);
+        applyOrientationLayout(isPortrait());
+    }
+
+    private boolean isPortrait() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyOrientationLayout(newConfig.orientation == Configuration.ORIENTATION_PORTRAIT);
+    }
+
+    private void applyOrientationLayout(boolean portrait) {
+        if (rootLayout == null || midRowLayout == null || bottomBtnRow == null) return;
+        float dp = getResources().getDisplayMetrics().density;
+
+        // Reorder LEFT|RIGHT click bar: TOP in Portrait (above touchpad), BOTTOM in Landscape
+        rootLayout.removeView(bottomBtnRow);
+        LinearLayout.LayoutParams btnLp = (LinearLayout.LayoutParams) bottomBtnRow.getLayoutParams();
+        LinearLayout.LayoutParams midLp = (LinearLayout.LayoutParams) midRowLayout.getLayoutParams();
+
+        if (portrait) {
+            int midIdx = rootLayout.indexOfChild(midRowLayout);
+            btnLp.bottomMargin = (int) (10 * dp);
+            btnLp.topMargin = 0;
+            midLp.bottomMargin = 0;
+            rootLayout.addView(bottomBtnRow, Math.max(0, midIdx), btnLp);
+
+            // Stack Mini Screen vertically above Touchpad in Portrait
+            midRowLayout.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams spLp = (LinearLayout.LayoutParams) screenPane.getLayoutParams();
+            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadView.getLayoutParams();
+            spLp.width = LinearLayout.LayoutParams.MATCH_PARENT;
+            spLp.height = 0;
+            spLp.rightMargin = 0;
+            spLp.bottomMargin = screenFullscreen ? 0 : (int) (10 * dp);
+            tpLp.width = LinearLayout.LayoutParams.MATCH_PARENT;
+            tpLp.height = 0;
+            screenPane.setLayoutParams(spLp);
+            touchpadView.setLayoutParams(tpLp);
+        } else {
+            btnLp.bottomMargin = 0;
+            btnLp.topMargin = 0;
+            midLp.bottomMargin = screenFullscreen ? 0 : (int) (10 * dp);
+            rootLayout.addView(bottomBtnRow, btnLp);
+
+            // Side-by-side Mini Screen + Touchpad in Landscape
+            midRowLayout.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams spLp = (LinearLayout.LayoutParams) screenPane.getLayoutParams();
+            LinearLayout.LayoutParams tpLp = (LinearLayout.LayoutParams) touchpadView.getLayoutParams();
+            spLp.width = 0;
+            spLp.height = LinearLayout.LayoutParams.MATCH_PARENT;
+            spLp.bottomMargin = 0;
+            spLp.rightMargin = screenFullscreen ? 0 : (int) (10 * dp);
+            tpLp.width = 0;
+            tpLp.height = LinearLayout.LayoutParams.MATCH_PARENT;
+            screenPane.setLayoutParams(spLp);
+            touchpadView.setLayoutParams(tpLp);
+        }
+        midRowLayout.setLayoutParams(midLp);
     }
 
     private LinearLayout.LayoutParams pillLp(float dp) {
@@ -1829,6 +1893,7 @@ public class MainActivity extends Activity implements TouchpadView.Listener, Sen
         ((View) screenPane.getParent()).setLayoutParams(midLp);
         screenPane.setLayoutParams(spLp);
         touchpadView.setLayoutParams(tpLp);
+        applyOrientationLayout(isPortrait());
     }
 
     private void startH264Stream() {
